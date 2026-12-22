@@ -120,6 +120,39 @@ The chat keeps every completed step and tells the model when an action's outcome
 
 Name the tools in the order to use them, ask the model to call the values tool once at the start, to send only the filters the visitor gave, to relax one filter after an empty search, and to answer from tool results only. AI Connect's modules wrap this prompt and every tool result in salted envelopes on their own; the `aiconnect-hardening` skill tunes those guards and checks the results on the server.
 
+## Give the model the date, time and time zone
+
+Include the site's IANA time zone in the system prompt, and in the instructions returned by the MCP server's `initialize` response. Use the site's configured time zone, not the server's local time zone or the visitor's assumed location.
+
+Tell the model how to interpret relative time expressions:
+
+- **"Now"** means the current local date and time at the site.
+- **"Today"** means the current calendar date in the site's time zone.
+- **"Tonight"** means the evening of the current local calendar date, not the evening of the next day.
+- When a request depends on a date or time, use the time zone and current-time information supplied by the site. Do not guess or use the model's training-time knowledge.
+
+Keep these instructions stable. Do not put a timestamp that changes every minute in the system prompt or the MCP `initialize` instructions. AI Connect keeps conversations across pages under a hash of the system prompt, so changing the prompt's time value can start a new conversation on each page load.
+
+Instead, tools that depend on the current date or time must return the current time in their results, including its UTC offset and time zone. The model should use that value when answering time-sensitive questions.
+
+For example, the system prompt and the MCP server's `initialize` instructions can include:
+
+```text
+The site's time zone is Europe/Paris.
+Interpret "today", "tonight" and "now" using this time zone.
+Use the current time returned by time-dependent tools rather than guessing.
+```
+
+A time-dependent tool can return:
+
+```json
+{
+  "current_time": "2026-12-22T09:15:00+01:00",
+  "time_zone": "Europe/Paris"
+}
+```
+This timestamp is an illustrative value. Tools must return the actual current time when called.
+
 ## Check it works
 
 1. Review and call the server:
