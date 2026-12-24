@@ -3,7 +3,7 @@ name: aiconnect-mcp-tools
 description: Turn a website's server, API or services into an MCP server whose tools a visitor's own AI calls through AI Connect, and design those tools so a model uses them well. Works from the site's routes and services or from an OpenAPI file. Use when building or reviewing the MCP server behind a site's AI mode or chat, exposing a catalogue, search, booking or account features to AI, converting a REST API or OpenAPI description into MCP tools, writing tool names, descriptions and input schemas, or when the user mentions McpToolSource, an AI native website, or making a site's data usable by AI.
 metadata:
   author: TensorPass
-  version: "0.2.2"
+  version: "0.2.3"
 ---
 
 # Turn a site's server into MCP tools for AI Connect
@@ -142,38 +142,22 @@ A tool that charges a card passes the same key to its payment provider, such as 
 
 Name the tools in the order to use them, ask the model to call the values tool once at the start, to send only the filters the visitor gave, to relax one filter after an empty search, and to answer from tool results only. AI Connect's modules wrap this prompt and every tool result in salted envelopes on their own; the `aiconnect-hardening` skill tunes those guards and checks the results on the server.
 
-## Give the model the date, time and time zone
+### Give the model the date, the hour and the time zone
 
-Include the site's IANA time zone in the system prompt, and in the instructions returned by the MCP server's `initialize` response. Use the site's configured time zone, not the server's local time zone or the visitor's assumed location.
-
-Tell the model how to interpret relative time expressions:
-
-- **"Now"** means the current local date and time at the site.
-- **"Today"** means the current calendar date in the site's time zone.
-- **"Tonight"** means the evening of the current local calendar date, not the evening of the next day.
-- When a request depends on a date or time, use the time zone and current-time information supplied by the site. Do not guess or use the model's training-time knowledge.
-
-Keep these instructions stable. Do not put a timestamp that changes every minute in the system prompt or the MCP `initialize` instructions. AI Connect keeps conversations across pages under a hash of the system prompt, so changing the prompt's time value can start a new conversation on each page load.
-
-Instead, tools that depend on the current date or time must return the current time in their results, including its UTC offset and time zone. The model should use that value when answering time-sensitive questions.
-
-For example, the system prompt and the MCP server's `initialize` instructions can include:
+A model asked at 01:30 for a restaurant "tonight" read it as the evening of the next day, since nothing it received gave the hour. Write the site's IANA time zone and how to read relative times in the system prompt, and in the `instructions` the server gives in its `initialize` answer for the apps that connect to it:
 
 ```text
-The site's time zone is Europe/Paris.
-Interpret "today", "tonight" and "now" using this time zone.
-Use the current time returned by time-dependent tools rather than guessing.
+The site's time zone is Europe/Paris. Read "today", "tonight" and "now" in this time zone, from the current time the tools return.
+"Tonight" after midnight means the evening of the date that has just begun.
 ```
 
-A time-dependent tool can return:
+Give the current time in the results of the tools that depend on it, with its UTC offset:
 
 ```json
-{
-  "current_time": "2026-12-22T09:15:00+01:00",
-  "time_zone": "Europe/Paris"
-}
+{ "current_time": "2026-12-22T01:30:00+01:00", "time_zone": "Europe/Paris", "tables": [] }
 ```
-This timestamp is an illustrative value. Tools must return the actual current time when called.
+
+Keep the time itself out of the system prompt. AI Connect keeps a conversation from page to page under a hash of `system`, so a value that changes each minute starts a new conversation on every page.
 
 ## Check it works
 
